@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ESP Hand Door</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <style>
+    body {
+      background: #0f172a;
+      color: white;
+      font-family: Arial;
+      text-align: center;
+    }
+    canvas {
+      margin-top: 10px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>Hand-Controlled Door</h2>
+  <p>Left = Close | Right = Open</p>
+
+  <video class="input_video" style="display:none"></video>
+  <canvas class="output_canvas" width="640" height="480"></canvas>
+
+<script>
+const ESP_IP = "192.168.1.100"; // 🔴 CHANGE THIS
+
+const videoElement = document.querySelector(".input_video");
+const canvasElement = document.querySelector(".output_canvas");
+const ctx = canvasElement.getContext("2d");
+
+let lastCmd = "";
+
+const hands = new Hands({
+  locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+hands.onResults(res => {
+  ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+  if (res.multiHandLandmarks) {
+    const wrist = res.multiHandLandmarks[0][0];
+    let cmd = wrist.x > 0.5 ? "open" : "close";
+
+    if (cmd !== lastCmd) {
+      fetch(`http://${ESP_IP}/${cmd}`, { mode: "no-cors" });
+      lastCmd = cmd;
+    }
+  }
+});
+
+const camera = new Camera(videoElement, {
+  onFrame: async () => {
+    await hands.send({ image: videoElement });
+  },
+  width: 640,
+  height: 480
+});
+
+camera.start();
+</script>
+</body>
+</html>
